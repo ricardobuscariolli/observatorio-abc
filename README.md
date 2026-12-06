@@ -99,9 +99,12 @@ entidades ou variáveis faltando, séries que não fecham (ex.: ABC ≠ soma dos
 - **Arquivos corrompidos na origem (FTP do MTE):** a descompressão falha no meio do fluxo LZMA (testado com `archive` e
   com o `tar` do Windows). Ficam em `data/interim/caged_arquivos_ignorados.csv`:
   - `AJU102010` (ajustes de out/2010): ignorado, **aviso** permanente.
-  - `EST032011` (arquivo principal de **mar/2011**): só 55% das linhas extraem. O mês **fica faltando** e a checagem
-    **FALHA** de propósito até alguém resolver. Saídas possíveis: extrair o `.7z` à mão com o 7-Zip (se abrir, a ideia é
-    ler o `.txt` manualmente) ou pedir o arquivo ao PDET/MTE.
+  - `EST032011` (arquivo principal de **mar/2011**): só 55% das linhas extraem; o MD5 do download é idêntico em
+    tentativas diferentes (corrompido no servidor). **Decisão (2026-12-06): mar/2011 fica como `NA`** em todas as
+    séries (nunca interpolado), declarado em `checks/lacunas_conhecidas.csv`; as checagens aceitam NA só nesse mês e
+    emitem um aviso permanente. Se algum dia o PDET republicar o arquivo: apagar a linha do CSV de lacunas e as linhas
+    `EST032011` de `data/interim/caged_arquivos_ignorados.csv` e rodar `Rscript backfill_legado.R 2011`.
+    A Base dos Dados exige projeto Google Cloud (BigQuery) e não foi testada.
   - `AJU042014` tem metade das linhas dos vizinhos, mas é assim na origem (a leitura estrita confirmou).
 - **Se um arquivo falhar ao extrair:** o `archive` deixa o handle aberto e, no Windows, trava o caminho até o processo
   acabar; por isso cada tentativa usa outro nome de arquivo e outra pasta de extração.
