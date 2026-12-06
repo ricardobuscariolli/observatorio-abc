@@ -116,6 +116,34 @@ entidades ou variáveis faltando, séries que não fecham (ex.: ABC ≠ soma dos
   (4) para refazer um mês: apagar as linhas dele de `data/interim/caged_arquivos.parquet` ou rodar
   `coletar_caged_novo(meses = "aaaamm")` no R.
 
+### ESTBAN — crédito e depósitos por município (Banco Central)
+
+- **Código:** `R/coleta_estban.R` · **Checagens:** `checks/checks_estban.R` · **Backfill:** `Rscript backfill_estban.R 2002 2008`
+- **Saída:** `data/estban.parquet` · **Cache:** `data/interim/estban_agregado.parquet` (1 linha por mês × entidade)
+- **Onde baixa:** `https://www.bcb.gov.br/content/estatisticas/estatistica_bancaria_estban/municipio/AAAAMM_ESTBAN.*`
+  (um ZIP nacional por mês, ~1 MB, CSV Latin-1 com 2 linhas de título). Sem credencial. O **nome do arquivo varia**
+  (`.csv.zip` em anos recentes, `.ZIP` nos antigos); `estban_url()` testa as variantes. Existem arquivos desde 1988; usamos 2002+.
+- **Variáveis** (R$ correntes, saldo no fim do mês): `estban_credito` (verbete 160), `estban_dep_vista` (401),
+  `estban_dep_poupanca` (420), `estban_dep_prazo` (432), `estban_depositos_total` (= vista + poupança + prazo),
+  `estban_agencias` (processadas) e `estban_agencias_esperadas`. O verbete 399 (ativo total) fica só no cache: reflete
+  contabilidade de matrizes (São Bernardo vai de R$ 31 bi em 2010 a R$ 528 bi em 2024) e não é atividade local.
+- **Código do município:** o ESTBAN usa um código **do BCB**, não o do IBGE (ex.: Santo André = 15019). O mapeamento dos 7 está em
+  `estban_municipios()` e o **nome é validado todo mês** (falha se o código passar a apontar para outro município).
+- **Layout:** o nº de colunas muda (67 → 55) e o nome de várias vem composto (`VERBETE_401_X + VERBETE_402_Y ...`);
+  usamos o **código do verbete** (estável desde 2003), não a posição. Layout irreconhecível = erro com a lista de colunas.
+- **Defasagem:** o BCB publica ~3–4 meses depois (em 6/dez/2026 o último era ago/2026). Os últimos 3 meses do cache são refeitos a cada rodada.
+- **Atenção ao interpretar:**
+  - O crédito é registrado **onde está a agência/instituição**, não onde mora o tomador (matrizes, bancos de montadoras
+    e financeiras inflam alguns municípios). Em São Bernardo, o crédito sobe de R$ 4 bi (2010) para R$ 28,7 bi (2024).
+  - **Não-informação:** instituições que não reportam num mês ficam de fora da soma (vazio na origem). `estban_agencias` ÷
+    `estban_agencias_esperadas` mede isso; a checagem avisa se >2% das agências do Brasil (ou >10% das do ABC) não reportaram.
+    **jun/2023** teve 14% do Brasil sem reportar (queda artificial nos níveis).
+  - **jul/2023: nenhum dado** (0 de 16.933 agências) → lacuna conhecida, `NA` em todas as séries (`checks/lacunas_conhecidas.csv`).
+  - Fechamento de agência é real, não erro (ex.: Rio Grande da Serra, jul/2018: de 4 para 3 agências, crédito de R$ 67 mi para R$ 16 mi).
+- **Se quebrar:** (1) abrir a página do BCB e ver se o caminho/nomes mudaram (`estban_url()` devolve `NA` se nenhuma variante responde 200);
+  (2) "layout inesperado" → ver o cabeçalho novo e ajustar `ESTBAN_VERBETES`; (3) "código BCB agora é X" → atualizar `estban_municipios()`;
+  (4) refazer um mês: apagar a linha dele de `data/interim/estban_agregado.parquet` ou rodar `coletar_estban(anos = ano)`.
+
 ### Ampliar o recorte para outros municípios (frente 3 — grupo de controle)
 
 Por padrão só os 7 municípios do ABC têm detalhe. Para incluir outros (ex.: municípios de

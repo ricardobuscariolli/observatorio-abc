@@ -1,2 +1,3 @@
 fonte,data,motivo,decidido_em
 caged,2011-03-01,"Arquivo principal CAGEDEST_032011.7z corrompido no FTP do MTE (MD5 identico em 2 downloads; descompressao falha em ~55%). Mes mantido como NA; nao interpolar. Decisao do Ricardo.",2026-12-06
+estban,2023-07-01,"Arquivo 202307_ESTBAN do BCB sem nenhum valor reportado (AGEN_PROCESSADAS = 0 em todas as 16.933 agencias esperadas; credito e depositos zerados). Mes mantido como NA; nao interpolar.",2026-12-06

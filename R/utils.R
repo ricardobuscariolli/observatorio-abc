@@ -140,7 +140,6 @@ fread_estrito <- function(arquivo, select) {
 
 # ---- Datas -------------------------------------------------------------------
 
-#' "202609" -> Date 2026-09-01
 #' Meses declarados como lacuna conhecida (sem dado na origem) para uma fonte.
 #' Esses meses ficam como NA no parquet; as checagens os aceitam, com aviso.
 ler_lacunas_conhecidas <- function(fonte, arquivo = "checks/lacunas_conhecidas.csv") {
@@ -149,4 +148,5 @@ ler_lacunas_conhecidas <- function(fonte, arquivo = "checks/lacunas_conhecidas.c
   as.Date(l$data[l$fonte == fonte])
 }
 
-ym_para_data <-function(ym) as.Date(sprintf("%s01", ym), format = "%Y%m%d")
+#' "202609" -> Date 2026-09-01
+ym_para_data <- function(ym) as.Date(sprintf("%s01", ym), format = "%Y%m%d")
