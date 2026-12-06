@@ -1,0 +1,66 @@
+# ==============================================================================
+# run_all.R — roda toda a coleta, na ordem, e depois as checagens de sanidade.
+#
+# Uso (a partir da raiz do repositório):
+#   Rscript run_all.R                    # rotina normal (é o que o GitHub Actions roda)
+#   Rscript run_all.R --legado           # + backfill do Caged antigo 2007–2019 (pesado, 1x)
+#   Rscript run_all.R --so-checar        # não coleta; só roda as checagens
+#   Rscript run_all.R --sem-legado       # aceita série começando em 2020 (só para testes)
+#
+# Se qualquer coleta ou checagem FALHAR, o script termina com status 1 — o que faz
+# o workflow do GitHub falhar e o GitHub enviar e-mail. Avisos não derrubam nada.
+#
+# Código escrito pelo Claude (Anthropic) a pedido de Ricardo (UFABC).
+# ==============================================================================
+
+if (!file.exists("run_all.R")) stop("Rode este script a partir da raiz do repositório (pasta com run_all.R).")
+
+args <- commandArgs(trailingOnly = TRUE)
+legado      <- "--legado" %in% args
+so_checar   <- "--so-checar" %in% args
+sem_legado  <- "--sem-legado" %in% args
+
+source("R/utils.R")
+source("R/coleta_caged.R")
+source("checks/checks_caged.R")
+# Próximas fontes entram aqui: source("R/coleta_estban.R"); source("checks/checks_estban.R"); ...
+
+# Cada fonte = nome + função de coleta + função de checagem.
+fontes <- list(
+  caged = list(
+    coletar = function() coletar_caged(legado = legado),
+    checar  = function() checar_caged(exigir_legado = !sem_legado)
+  )
+)
+
+no_github <- identical(Sys.getenv("GITHUB_ACTIONS"), "true")
+todas_falhas <- character()
+todos_avisos <- character()
+
+for (nome in names(fontes)) {
+  cli::cli_h1(nome)
+  f <- fontes[[nome]]
+
+  if (!so_checar) {
+    res <- tryCatch({ f$coletar(); NULL }, error = function(e) conditionMessage(e))
+    if (!is.null(res)) todas_falhas <- c(todas_falhas, sprintf("[%s] coleta: %s", nome, res))
+  }
+
+  chk <- tryCatch(f$checar(), error = function(e) list(falhas = paste("erro ao checar:", conditionMessage(e)), avisos = character()))
+  if (length(chk$falhas) > 0) todas_falhas <- c(todas_falhas, sprintf("[%s] checagem: %s", nome, chk$falhas))
+  if (length(chk$avisos) > 0) todos_avisos <- c(todos_avisos, sprintf("[%s] %s", nome, chk$avisos))
+}
+
+cli::cli_h1("Resumo")
+for (a in todos_avisos) {
+  cli::cli_alert_warning(a)
+  if (no_github) cat("::warning::", a, "\n", sep = "")
+}
+if (length(todas_falhas) > 0) {
+  for (m in todas_falhas) {
+    cli::cli_alert_danger(m)
+    if (no_github) cat("::error::", m, "\n", sep = "")
+  }
+  quit(status = 1)
+}
+cli::cli_alert_success("Tudo certo: coleta e checagens passaram ({length(todos_avisos)} aviso(s)).")

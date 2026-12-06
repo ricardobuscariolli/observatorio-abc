@@ -1,0 +1,52 @@
+# Atualização mensal dos dados do Observatório de Economia do ABC.
+# Roda a coleta + as checagens (run_all.R). Se QUALQUER coleta ou checagem falhar,
+# o job falha, o commit NÃO acontece (nenhum dado ruim é publicado) e o GitHub
+# envia e-mail ao dono do repositório.
+#
+# Workflow escrito pelo Claude (Anthropic) a pedido de Ricardo (UFABC).
+
+name: Atualizar dados
+
+on:
+  schedule:
+    - cron: "0 12 5 * *"   # dia 5 de cada mês, 12:00 UTC (09:00 em Brasília)
+  workflow_dispatch:        # permite rodar manualmente pelo botão "Run workflow"
+
+permissions:
+  contents: write           # necessário para commitar os dados atualizados
+
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bibliotecas do sistema (leitura de .7z e downloads FTP)
+        run: sudo apt-get update && sudo apt-get install -y libarchive-dev libcurl4-openssl-dev
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.5.0"
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-renv@v2
+
+      - name: Coleta e checagens
+        run: Rscript run_all.R
+
+      - name: Commit dos dados atualizados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "Sem mudanças nos dados."
+          else
+            git commit -m "dados: atualização automática $(date -u +%F)"
+            git push
+          fi

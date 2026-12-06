@@ -1,0 +1,29 @@
+# Downloads brutos (grandes; são refeitos pelo pipeline)
+data-raw/
+*.7z
+*.zip
+
+# R / RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+
+# Quarto (site)
+/.quarto/
+site/_site/
+site/.quarto/
+site/_freeze/
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Segredos — nunca versionar
+.Renviron
+.env
+*.key
+*.pem
+credenciais*

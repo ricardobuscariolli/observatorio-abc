@@ -1,0 +1,102 @@
+# Observatório de Economia do ABC — briefing do repositório
+
+Este arquivo é lido automaticamente pelo Claude Code ao iniciar nesta pasta. É uma cópia do briefing `00_briefing.md` do projeto "UFABC · Dados abertos e extensão" no claude.ai. Decisões novas que valham para todas as frentes devem ser registradas na seção "Registro de decisões" (no fim) — aqui e no projeto do claude.ai.
+
+## 1. Contexto
+
+- **Responsável:** Ricardo, professor de economia da UFABC (econometria de séries de tempo; finanças empíricas). Trabalha em **R** e **Stata**. **Não usa Python** — todo código deve ser em R (Stata só para estimações pontuais, se ele preferir).
+- **Sistema:** Windows. Pasta do repositório: `C:\projetos\observatorio-abc`.
+- **Git/GitHub:** iniciante. Conta GitHub: `ricardobuscariolli`. Explicar comandos git passo a passo quando necessário.
+- **Parceiro institucional:** Consórcio Intermunicipal Grande ABC (gostou da ideia em nov/2026). Possível fonte de dados não públicos.
+- **Restrição principal:** pouco tempo. Tudo deve ser automático, de baixa manutenção e de custo zero de infraestrutura.
+- **Crédito:** Ricardo faz questão de dar crédito ao Claude no código e na documentação quando o código for escrito por ele.
+- **Projeto irmão:** site de dashboards de finanças do Brasil (marca pessoal). Mesma stack técnica, mas **repositórios separados** (o observatório é institucional, UFABC + Consórcio).
+
+## 2. Objetivos (frentes de trabalho)
+
+1. **Pipeline de dados** automatizado (coleta, limpeza, checagem, armazenamento).
+2. **Dashboard** público e completo da economia do ABC.
+3. **Teste de antecipação:** o ABC antecipa o ciclo nacional? (com controle de composição setorial).
+4. **Nowcast do PIB municipal** (desagregação temporal + validação contra IBGE), com método escolhido a partir da literatura e das práticas brasileiras.
+5. **Painel fiscal e de contas públicas** dos 7 municípios.
+6. **Proposta institucional** ao Consórcio (pedido de dados, governança, bolsistas, cronograma).
+
+## 3. Escopo geográfico
+
+Os 7 municípios do Consórcio (códigos IBGE de 7 dígitos — conferir na primeira coleta):
+
+| Município | Cód. IBGE |
+|---|---|
+| Santo André | 3547809 |
+| São Bernardo do Campo | 3548708 |
+| São Caetano do Sul | 3548807 |
+| Diadema | 3513801 |
+| Mauá | 3529401 |
+| Ribeirão Pires | 3543303 |
+| Rio Grande da Serra | 3544103 |
+
+Agregados de comparação: **ABC (soma dos 7)**, Estado de SP, RMSP sem a capital, Brasil. Para o teste de antecipação: grupo de controle de municípios/regiões com mix setorial industrial parecido (a definir na frente 3).
+
+## 4. Arquitetura técnica (padrão)
+
+- **Stack:** R (tidyverse, `arrow` para parquet, `renv` para versões de pacotes), Quarto para o site, GitHub Actions para rodar a coleta em agenda, GitHub Pages para hospedar. Site **estático** (sem servidor Shiny) para não ter custo nem manutenção; interatividade via `plotly`/`echarts4r`/`reactable` dentro do Quarto.
+- **Estrutura do repositório:**
+
+```
+observatorio-abc/
+  R/              # uma função/script por fonte: coleta_caged.R, coleta_estban.R ...
+  checks/         # testes de sanidade dos dados
+  data/           # dados limpos em parquet (versionados se pequenos)
+  data-raw/       # cache de downloads brutos (fora do git)
+  analysis/       # teste de antecipação, nowcast (scripts e relatórios)
+  site/           # projeto Quarto do dashboard
+  .github/workflows/
+  run_all.R       # roda toda a coleta em ordem
+  README.md       # documentação para o próximo bolsista
+  CLAUDE.md       # este briefing
+```
+
+- **Formato padrão dos dados (formato longo):** `cod_ibge`, `municipio`, `data` (Date; 1º dia do período), `frequencia` (mensal/trimestral/anual), `variavel`, `valor`, `unidade`, `fonte`, `data_coleta`. Agregado ABC com `cod_ibge = "ABC"`.
+- **Checagens obrigatórias antes de publicar:** número esperado de municípios e períodos; ausência de meses faltando; variação extrema (ex.: |var| > 5 desvios-padrão) gera aviso; colunas esperadas presentes. Falha → o workflow falha → GitHub manda e-mail.
+- **Documentação:** cada fonte tem um bloco no README dizendo: onde baixa, como, defasagem, quebras conhecidas, o que fazer se quebrar.
+
+## 5. Fontes priorizadas
+
+| Fonte | Conteúdo | Freq. | Defasagem aprox. | Acesso em R |
+|---|---|---|---|---|
+| Novo Caged (MTE/PDET) | emprego formal por município e setor | mensal | ~1 mês | microdados PDET ou `basedosdados` |
+| RAIS | estoque de emprego e salários | anual | ~1 ano+ | `basedosdados` |
+| ESTBAN (BCB) | crédito e depósitos por município | mensal | 2–3 meses | arquivos mensais BCB |
+| Comex Stat | exportações/importações por município | mensal | ~1 mês | API Comex Stat |
+| Siconfi/Finbra (STN) | receitas, despesas, RREO, RGF | bimestral/anual | 1–2 meses | API Siconfi |
+| TCE-SP (Audesp, dados abertos) | despesas, empenhos, fornecedores | mensal/anual | variável | downloads TCE-SP |
+| Repasses de ICMS (Sefaz-SP) e índice de participação | proxy de atividade / valor adicionado | mensal / anual | curta / ~1 ano | Sefaz-SP |
+| PIB dos Municípios (IBGE) | PIB e VA setorial | anual | ~2 anos | `sidrar` |
+| Frota de veículos (Senatran) | frota por município | mensal | curta | downloads Senatran |
+| Siope / Siops | gasto em educação e saúde | anual/bimestral | variável | downloads |
+| Dados do Consórcio (a negociar) | ISS/IPTU mensal, energia por município (Enel), NF-e (Sefaz) | mensal | — | planilhas/convênio |
+
+## 6. Cuidados conhecidos
+
+- **Quebra do Caged em 2020** (migração para o eSocial/Novo Caged): compatibilizar ou marcar a quebra nos gráficos e nos testes.
+- **Revisões do IBGE** no PIB municipal e mudanças de CNAE: guardar vintages quando relevante (importante para o nowcast).
+- **Sensibilidade política:** os prefeitos são os donos do Consórcio. Começar pelo econômico e fiscal agregado; indicadores de contratos/fornecedores só com recorte combinado antes com o Consórcio.
+- **Concorrência local:** verificar o que observatórios já existentes na região publicam (ex.: o observatório de conjuntura da USCS) e diferenciar pelo nowcast, pelo teste de antecipação e pelos dados exclusivos.
+- **Não usar OneDrive** para esta pasta (conflita com git e renv).
+
+## 7. Ordem e dependências
+
+1. Em paralelo, logo de início: **Frente 6** (proposta ao Consórcio — pedir dados demora) e **Frente 1** (pipeline).
+2. **Frente 3** (teste de antecipação) pode começar assim que o Caged estiver no pipeline.
+3. **Frente 2** (dashboard) depois que 3–4 fontes estiverem no pipeline.
+4. **Frente 5** (fiscal) em seguida, aproveitando o pipeline.
+5. **Frente 4** (nowcast) por último: depende do pipeline completo.
+
+## 8. Registro de decisões
+
+- 2026-11-24 — Stack: R + Quarto + GitHub Actions + GitHub Pages; site estático; repositório separado do site de dashboards financeiros.
+- 2026-11-24 — Repositório local em `C:\projetos\observatorio-abc` (fora do OneDrive).
+- 2026-11-24 — Nowcast sem a metodologia do colega; método definido a partir da literatura.
+- 2026-12-04 — Caged: usamos a **série revisada** do Novo Caged — todas as declarações (no prazo, MOV; fora do prazo, FOR; menos exclusões, EXC), cada registro atribuído à **competência do movimento** (`competênciamov`), não à da declaração. Os últimos 3 meses são recarregados a cada rodada, então valores recentes mudam. **Os números de primeira divulgação do MTE não são comparáveis** com a nossa série (ex.: saldo de 2020 divulgado em jan/2021 = +142.690; série revisada = ≈ −189 mil, com fluxos brutos batendo a ~0,01% com a série revisada do MTE). Checagem anual contra números oficiais em `checks/referencia_caged_oficial.csv` (admissões e desligamentos a 1%; saldo a 1%, com 2% para 2020 por decisão do Ricardo).
+- 2026-12-06 — Caged antigo: backfill 2007–2019 concluído, exceto **mar/2011** (arquivo principal `CAGEDEST_032011.7z` corrompido no FTP do MTE; mês faltando, checagem falha até resolver) e o ajuste de out/2010 (ignorado, aviso). Leitura de microdados sempre estrita (`fread_estrito`). Saldo de 2019 da nossa série = 644.079, igual ao oficial.
+- 2026-12-04 — Caged: série começa em jan/2007 (2002–2006 não existem como microdados no FTP do PDET); 2007–2019 = Caged antigo, 2020+ = Novo Caged; a coluna `fonte` marca a quebra.
