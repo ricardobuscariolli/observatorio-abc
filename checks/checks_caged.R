@@ -12,6 +12,7 @@ if (!exists("SECOES_CNAE")) source("R/coleta_caged.R")  # constantes (seções, 
 #' (checks/referencia_caged_oficial.csv: ano, admissoes, desligamentos,
 #' tolerancia_saldo_pct, fonte, consultado_em). Só compara anos completos (12 meses).
 #' Falha se admissões ou desligamentos diferirem > 1% ou o saldo > tolerância (padrão 1%).
+#' Linhas com `vintage_inicial = TRUE` (números de primeira divulgação): o saldo só AVISA.
 #' Admissões e desligamentos são comparados à parte porque o saldo é a diferença de
 #' dois números enormes e amplifica qualquer revisão. ATENÇÃO: o MTE revisa a série
 #' (declarações fora do prazo); a referência deve ser a mais recente da tabela PDET.
@@ -36,7 +37,12 @@ checar_caged_oficial <- function(x, ref_csv = "checks/referencia_caged_oficial.c
     d_sal <- abs(o$saldo - saldo_ref) / abs(saldo_ref) * 100
     if (d_adm > tol_fluxo_pct) falhas <- c(falhas, sprintf("Caged %d: admissões %s vs oficial %s (dif. %.2f%% > %g%%).", r$ano, format(o$admissoes, big.mark = ","), format(r$admissoes, big.mark = ","), d_adm, tol_fluxo_pct))
     if (d_des > tol_fluxo_pct) falhas <- c(falhas, sprintf("Caged %d: desligamentos %s vs oficial %s (dif. %.2f%% > %g%%).", r$ano, format(o$desligamentos, big.mark = ","), format(r$desligamentos, big.mark = ","), d_des, tol_fluxo_pct))
-    if (d_sal > tol_s) falhas <- c(falhas, sprintf("Caged %d: saldo %s vs oficial %s (dif. %.2f%% > %g%%).", r$ano, format(o$saldo, big.mark = ","), format(saldo_ref, big.mark = ","), d_sal, tol_s))
+    if (d_sal > tol_s) {
+      msg <- sprintf("Caged %d: saldo %s vs oficial %s (dif. %.2f%% > %g%%).", r$ano, format(o$saldo, big.mark = ","), format(saldo_ref, big.mark = ","), d_sal, tol_s)
+      vint <- isTRUE(as.logical(r$vintage_inicial))
+      # Referência de primeira divulgação: o MTE revisa o saldo depois; só avisa.
+      if (vint) avisos <- c(avisos, paste(msg, "[referência de vintage inicial: só aviso]")) else falhas <- c(falhas, msg)
+    }
   }
   list(falhas = falhas, avisos = avisos)
 }
