@@ -45,7 +45,7 @@ run_all.R         roda toda a coleta + checagens, em ordem
 
 ## Formato padrão dos dados (formato longo)
 
-`cod_ibge` · `municipio` · `data` (1º dia do período) · `frequencia` (mensal/trimestral/anual) ·
+`cod_ibge` · `municipio` · `data` (1º dia do período) · `frequencia` (mensal/bimestral/trimestral/quadrimestral/semestral/anual) ·
 `variavel` · `valor` · `unidade` · `fonte` · `data_coleta`
 
 Entidades em `cod_ibge`: os 7 códigos IBGE de 7 dígitos, `"ABC"` (soma dos 7), `"SP"` (Estado de
@@ -201,6 +201,50 @@ entidades ou variáveis faltando, séries que não fecham (ex.: ABC ≠ soma dos
   não encontrado": conferir nomes em `/tables/cities`; (3) "seção não reconhecida" ou "coluna ausente": a resposta mudou de formato;
   (4) para refazer um ano: apagar `data/interim/comex/ano_AAAA.parquet` e rodar o `run_all.R`.
 
+### Siconfi — contas públicas dos municípios (Tesouro Nacional: RREO e RGF)
+
+- **Código:** `R/coleta_siconfi.R` · **Checagens:** `checks/checks_siconfi.R` · **Backfill:** `Rscript backfill_siconfi.R 2015 2018`
+- **Saída:** `data/siconfi.parquet` · **Cache:** `data/interim/siconfi/<município>_<ano>.parquet` (relatórios originais, anexos usados)
+- **Onde baixa:** API pública `https://apidatalake.tesouro.gov.br/ords/siconfi/tt/` (`extrato_entregas`, `rreo`, `rgf`), sem credencial.
+- **Cobertura:** 2015 em diante; 7 municípios e ABC (soma). **Não há SP nem Brasil** (exigiria baixar os ~5.570 municípios).
+  Valores em R$ correntes; cada variável em R$ tem a versão `_real` (R$ de dez/2025, IPCA médio dos meses do período).
+- **Variáveis** (prefixo `siconfi_`):
+
+| Frequência | Origem | Variáveis | O que é |
+|---|---|---|---|
+| mensal | RREO, Anexo 03 | `receita_corrente_bruta`, `rcl`, `receita_tributaria_bruta`, `iptu`, `iss`, `itbi`, `irrf`, `transf_correntes_bruta`, `cota_fpm`, `cota_icms`, `cota_ipva`, `transf_fundeb` | receita do mês, **bruta** (sem abater a dedução do FUNDEB) |
+| bimestral | RREO, Anexo 01 | `receita_total`, `receita_corrente`, `receita_capital`, `receita_tributaria`, `receita_transf_correntes`, `despesa_empenhada`, `despesa_liquidada`, `despesa_paga`, `despesa_pessoal`, `despesa_juros`, `despesa_investimentos`, `despesa_amortizacao` | fluxo do bimestre, exceto intraorçamentárias; receita já **líquida** de deduções |
+| bimestral | RREO, Anexo 02 | `despesa_funcao_{administracao, assistencia_social, educacao, habitacao, previdencia, saneamento, saude, seguranca, transporte, urbanismo}` | despesa liquidada por função (10 funções; não somam o total) |
+| quadrimestral ou semestral | RGF do Executivo | `pessoal_lrf_12m`, `rcl_pessoal_12m`, `pessoal_lrf_pct_rcl`, `divida_consolidada`, `divida_consolidada_liquida`, `dcl_pct_rcl` | indicadores da LRF; percentuais são os publicados pela prefeitura |
+
+- **Como ler:**
+  - O fluxo bimestral é a **diferença do acumulado no ano**. Valor negativo = a prefeitura corrigiu para baixo o acumulado.
+  - Há forte sazonalidade: IPTU concentrado no começo do ano, empenhos em janeiro, liquidação em dezembro.
+  - `despesa_pessoal` (orçamentária, bimestral) **não** é `pessoal_lrf_12m` (conceito da LRF, soma de 12 meses).
+  - `receita_corrente_bruta` (mensal) e `receita_corrente` (bimestral) diferem pelas deduções.
+  - `pessoal_lrf_pct_rcl` do Executivo se compara ao limite de 54% da RCL (LRF), não a 60%.
+  - O ISS e a cota do ICMS são candidatos a indicador de atividade, mas refletem também mudança de alíquota, fiscalização e
+    regra de repasse (a cota do ICMS de um ano usa o valor adicionado de anos anteriores).
+- **Armadilhas da fonte:**
+  - Município que entrega o **RREO Simplificado** (Rio Grande da Serra em parte dos anos): pedir o tipo "RREO" devolve vazio, sem erro.
+    O coletor tira o tipo do extrato de entregas.
+  - No Simplificado, a **receita mensal (Anexo 03) sai só por semestre**. Como o ABC só é somado quando os 7 informam, o
+    **ABC mensal pode ficar até um semestre atrás** dos demais municípios. Não imputamos.
+  - Códigos de conta mudaram depois de 2015 (os dois estão mapeados em `SICONFI_MENSAL`).
+  - A API omite células vazias: no RREO bimestral, linha ausente em relatório que tem a coluna = zero.
+- **Dados não informados na origem** (ficam sem linha; só aviso): `transf_fundeb` de Diadema em 2015–2017; `despesa_paga` de
+  Diadema e São Caetano em alguns bimestres de 2016.
+- **Retomável e revisões:** a cada rodada o coletor consulta o extrato de entregas de todos os anos e baixa só o que é novo ou
+  foi **retificado** (mudou a data da entrega). Pode ser interrompido a qualquer momento. Primeira carga: ~725 relatórios, ~25 min;
+  rodadas seguintes: ~1 min.
+- **Defasagem:** o RREO sai até 30 dias após o bimestre; o RGF, após o quadrimestre/semestre.
+- **Validação:** soma dos 12 meses = total publicado no relatório; despesa por função ≤ total; pessoal/RCL coerente; ABC = soma dos 7.
+- **Não coletado:** balanço anual (DCA/Finbra, 2013+), matriz de saldos contábeis (MSC), RGF do Legislativo e demais anexos
+  (previdência, restos a pagar, resultado primário). Bons candidatos para a frente 5.
+- **Se quebrar:** (1) a API cai ou limita: o coletor tenta 5 vezes; repetir depois; (2) "série com períodos faltando" depois de um
+  ano novo: o Tesouro provavelmente mudou um código de conta — comparar `cod_conta` no cache e acrescentar ao mapa;
+  (3) para refazer um município-ano: apagar o arquivo dele em `data/interim/siconfi/` e rodar o `run_all.R`.
+
 ### Ampliar o recorte para outros municípios (frente 3 — grupo de controle)
 
 Por padrão só os 7 municípios do ABC têm detalhe. Para incluir outros (ex.: municípios de
@@ -208,7 +252,7 @@ controle ou a RMSP sem a capital), acrescente os códigos de 6 dígitos em `muni
 (`R/utils.R`) e refaça a coleta. Cuidado com o tamanho: cada município a mais acrescenta ~22 seções
 × todos os meses ao parquet.
 
-### (próximas fontes: Siconfi, PIB dos Municípios, Senatran, ICMS)
+### (próximas fontes: PIB dos Municípios, Senatran, ICMS)
 
 ---
 
