@@ -7,6 +7,27 @@
 source("R/utils.R")
 source("checks/checks_utils.R")
 
+#' Aviso para saltos de crédito que PARECEM realocação contábil: variação em 12 meses acima de
+#' `limite_pct`, de pelo menos `min_reais`, enquanto o nº de agências não aumenta. Caso que motivou
+#' a regra: o crédito do ABC vai de R$ 45 bi (dez/2023) a R$ 87 bi (dez/2025) com as agências caindo
+#' de 238 para 180; ~R$ 40 bi vêm de UMA unidade do Banco do Brasil em São Bernardo (R$ 18 -> 56 bi),
+#' enquanto o BB inteiro cresce 21% no Brasil. É heurística: sinaliza para investigar, não prova.
+#' @param w tabela larga (cod_ibge, data, estban_credito, estban_agencias, ...)
+avisar_saltos_contabeis <- function(w, limite_pct = 50, min_reais = 1e9) {
+  mi <- function(d) as.integer(format(d, "%Y")) * 12L + as.integer(format(d, "%m"))
+  a <- w |> filter(cod_ibge != COD_BR, cod_ibge != COD_SP) |>
+    transmute(cod_ibge, m = mi(data), data, cred = estban_credito, ag = estban_agencias)
+  ant <- a |> transmute(cod_ibge, m = m + 12L, cred0 = cred, ag0 = ag)
+  s <- a |> inner_join(ant, by = c("cod_ibge", "m")) |>
+    filter(cred0 > 0, (cred - cred0) / cred0 * 100 > limite_pct, cred - cred0 >= min_reais, ag <= ag0)
+  if (nrow(s) == 0) return(character())
+  r <- s |> group_by(cod_ibge) |>
+    summarise(desde = min(data), ate = max(data), pico = max(cred - cred0) / 1e9, .groups = "drop") |> arrange(desc(pico))
+  sprintf("Possível realocação contábil de carteira (crédito +%g%% em 12 meses, ≥ R$ %g bi, sem aumento de agências): %s. Investigar por instituição antes de ler como atividade local (ver README).",
+          limite_pct, min_reais / 1e9,
+          paste(sprintf("%s de %s a %s (até +R$ %.1f bi/12m)", r$cod_ibge, format(r$desde, "%Y-%m"), format(r$ate, "%Y-%m"), r$pico), collapse = "; "))
+}
+
 #' @return list(falhas = <chr>, avisos = <chr>)
 checar_estban <- function(caminho = "data/estban.parquet", hoje = Sys.Date(), max_defasagem = 5) {
   if (!file.exists(caminho)) return(list(falhas = paste("Arquivo não encontrado:", caminho), avisos = character()))
@@ -84,6 +105,10 @@ checar_estban <- function(caminho = "data/estban.parquet", hoje = Sys.Date(), ma
     avisos <- c(avisos, sprintf("ABC: %d mês(es) com >10%% das agências sem reportar (%s).", nrow(nr_abc),
                                 paste(format(nr_abc$data, "%Y-%m"), collapse = ", ")))
   }
+
+  # 4b) Saltos de crédito sem agências novas: suspeita de realocação CONTÁBIL de carteira
+  # (uma unidade de um grande banco passa a registrar carteira no município), não de atividade local.
+  avisos <- c(avisos, avisar_saltos_contabeis(w))
 
   # 5) Variações extremas (aviso)
   avisos <- c(avisos, avisar_variacoes_extremas(x_all,variaveis = c("estban_credito", "estban_depositos_total")))

@@ -139,6 +139,19 @@ entidades ou variáveis faltando, séries que não fecham (ex.: ABC ≠ soma dos
     `estban_agencias_esperadas` mede isso; a checagem avisa se >2% das agências do Brasil (ou >10% das do ABC) não reportaram.
     **jun/2023** teve 14% do Brasil sem reportar (queda artificial nos níveis).
   - **jul/2023: nenhum dado** (0 de 16.933 agências) → lacuna conhecida, `NA` em todas as séries (`checks/lacunas_conhecidas.csv`).
+  - **Salto "contábil" do crédito do ABC (dez/2023 → dez/2025: R$ 44,9 bi → R$ 87,1 bi, com as agências do ABC caindo de 238 para 180).**
+    Decomposição (arquivos de dez/2023, dez/2024 e dez/2025): **São Bernardo responde por R$ 40,5 bi dos R$ 42,2 bi de aumento**
+    (27,9 → 68,4 bi); os outros 6 municípios somam +R$ 1,7 bi. Por instituição, **o Banco do Brasil explica R$ 40,5 bi** (22,9 → 63,4 bi no ABC);
+    a Caixa soma +R$ 1,5 bi e os demais bancos ficam estáveis. No arquivo por agência, **uma única unidade do BB em São Bernardo**
+    passa de R$ 18,3 bi para R$ 56,5 bi (66% de todo o crédito do ABC em 2025); as outras 12 agências do BB na cidade ficam estáveis
+    e o número de agências do BB no ABC não muda (39 → 40). O BB inteiro cresce 21% no Brasil no mesmo período (R$ 1.033 → 1.250 bi),
+    isto é, ~R$ 40 bi de um total de +R$ 217 bi aparecem numa única unidade. **Conclusão:** o padrão é de concentração/realocação
+    contábil de carteira (uma unidade centralizada passou a registrar carteira no município), **não de atividade econômica local**;
+    o dado não diz de que carteira se trata (o ESTBAN não identifica tomador). Há episódio parecido em 2015 (ABC: R$ 21 → 36 bi),
+    não decomposto. **Uso:** para análise local, prefira depósitos (`estban_depositos_total`), ou o crédito *sem* São Bernardo, ou
+    dados por instituição; evite ler `estban_credito` de São Bernardo/ABC como indicador de atividade.
+    A checagem emite um **aviso** (`avisar_saltos_contabeis()`) quando o crédito de um município sobe >50% em 12 meses, ≥ R$ 1 bi,
+    sem aumento de agências; é heurística (sinaliza para investigar).
   - Fechamento de agência é real, não erro (ex.: Rio Grande da Serra, jul/2018: de 4 para 3 agências, crédito de R$ 67 mi para R$ 16 mi).
 - **Se quebrar:** (1) abrir a página do BCB e ver se o caminho/nomes mudaram (`estban_url()` devolve `NA` se nenhuma variante responde 200);
   (2) "layout inesperado" → ver o cabeçalho novo e ajustar `ESTBAN_VERBETES`; (3) "código BCB agora é X" → atualizar `estban_municipios()`;
