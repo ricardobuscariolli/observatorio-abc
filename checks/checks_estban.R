@@ -57,6 +57,8 @@ checar_estban <- function(caminho = "data/estban.parquet", hoje = Sys.Date(), ma
   }
   var_esp <- c("estban_credito", "estban_dep_vista", "estban_dep_poupanca", "estban_dep_prazo",
                "estban_depositos_total", "estban_agencias", "estban_agencias_esperadas")
+  var_esp <- c(var_esp, paste0(c("estban_credito", "estban_dep_vista", "estban_dep_poupanca",
+                                 "estban_dep_prazo", "estban_depositos_total"), "_real"))
   if (!setequal(unique(x$variavel), var_esp)) {
     falhas <- c(falhas, sprintf("Conjunto de variáveis inesperado: [%s].", paste(unique(x$variavel), collapse = ", ")))
   }
@@ -85,6 +87,14 @@ checar_estban <- function(caminho = "data/estban.parquet", hoje = Sys.Date(), ma
   hc <- h |> select(cod_ibge, data, v = estban_credito) |> tidyr::pivot_wider(names_from = cod_ibge, values_from = v)
   hd <- h |> select(cod_ibge, data, v = estban_depositos_total) |> tidyr::pivot_wider(names_from = cod_ibge, values_from = v)
   if (any(hc$BR < hc$SP | hc$SP < hc$ABC) || any(hd$BR < hd$SP | hd$SP < hd$ABC)) falhas <- c(falhas, "Hierarquia BR ≥ SP ≥ ABC violada (crédito ou depósitos).")
+
+  # Deflação: real/nominal é o mesmo fator para todas as entidades no mês, = 1 no mês-base e > 1 antes dele
+  fator <- w |> filter(estban_credito > 0) |> transmute(cod_ibge, data, f = estban_credito_real / estban_credito)
+  disp <- fator |> group_by(data) |> summarise(r = max(f) / min(f), f = first(f), .groups = "drop")
+  if (any(disp$r > 1 + 1e-9)) falhas <- c(falhas, "Fator de deflação difere entre entidades no mesmo mês.")
+  fb <- disp$f[disp$data == IPCA_BASE]
+  if (length(fb) == 1 && abs(fb - 1) > 1e-9) falhas <- c(falhas, "Valor real != nominal no mês-base do deflator.")
+  if (any(disp$f[disp$data < IPCA_BASE] <= 1)) falhas <- c(falhas, "Fator de deflação ≤ 1 antes do mês-base (IPCA deveria ser positivo).")
 
   if (any(w$estban_agencias > w$estban_agencias_esperadas)) falhas <- c(falhas, "Agências processadas > esperadas em algumas linhas.")
 

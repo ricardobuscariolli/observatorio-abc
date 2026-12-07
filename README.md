@@ -157,6 +157,23 @@ entidades ou variáveis faltando, séries que não fecham (ex.: ABC ≠ soma dos
   (2) "layout inesperado" → ver o cabeçalho novo e ajustar `ESTBAN_VERBETES`; (3) "código BCB agora é X" → atualizar `estban_municipios()`;
   (4) refazer um mês: apagar a linha dele de `data/interim/estban_agregado.parquet` ou rodar `coletar_estban(anos = ano)`.
 
+### IPCA e séries deflacionadas (IBGE, via SGS/BCB)
+
+- **Código:** `R/coleta_ipca.R` · **Checagens:** `checks/checks_ipca.R` · **Saída:** `data/ipca.parquet`
+- **Onde baixa:** API pública do SGS do BCB, série **433** (IPCA, variação mensal %):
+  `https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados?formato=json&dataInicial=01/01/2002`. Sem credencial.
+  A série de número-índice (1737) **não responde mais**; o índice é **construído aqui** acumulando a variação (`ipca_indice`, dez/2001 = 100).
+- **Variáveis** (`cod_ibge = "BR"`): `ipca_var_mensal` (% a.m.) e `ipca_indice`. Defasagem: ~1 mês (o IPCA de outubro sai em meados de novembro).
+- **Validação:** o IPCA acumulado de cada ano de 2002 a 2024 bate com o divulgado pelo IBGE (diferença máxima 0,005 p.p., arredondamento);
+  conferido na checagem contra `checks/referencia_ipca_anual.csv` (falha se > 0,05 p.p.).
+- **Deflação:** `valor_real(t) = valor(t) × índice(dez/2025) ÷ índice(t)`, em **R$ de dez/2025** (`IPCA_BASE`, fixa: uma base móvel mudaria o histórico a cada rodada).
+  O ESTBAN ganha as variáveis `*_real` (`estban_credito_real`, `estban_dep_vista_real`, `estban_dep_poupanca_real`, `estban_dep_prazo_real`,
+  `estban_depositos_total_real`; unidade `R$ de 12/2025`). O saldo de fim de mês é deflacionado com o IPCA **do próprio mês** (aproximação).
+  Para outra base, mude `IPCA_BASE` em `R/coleta_ipca.R` e rode de novo. Para deflacionar outra fonte: `deflacionar_longo(x, variaveis)`.
+- **Ordem no `run_all.R`:** o IPCA roda **antes** do ESTBAN (a versão real precisa de `data/ipca.parquet`). Mês do ESTBAN sem IPCA = erro (não usamos índice emprestado).
+- **Se quebrar:** (1) o SGS às vezes devolve uma página HTML com status 200 — o coletor trata como falha e tenta 4 vezes; (2) se o BCB retirar a série 433,
+  procurar o IPCA no SIDRA (tabela 1737, `sidrar`); (3) o IBGE não revisa o IPCA, então não é preciso recarregar meses antigos.
+
 ### Ampliar o recorte para outros municípios (frente 3 — grupo de controle)
 
 Por padrão só os 7 municípios do ABC têm detalhe. Para incluir outros (ex.: municípios de

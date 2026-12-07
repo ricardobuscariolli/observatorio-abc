@@ -20,6 +20,7 @@
 
 suppressPackageStartupMessages({ library(data.table); library(dplyr) })
 source("R/utils.R")
+source("R/coleta_ipca.R")   # deflação (precisa de data/ipca.parquet: o IPCA é coletado antes)
 
 ESTBAN_BASE    <- "https://www.bcb.gov.br/content/estatisticas/estatistica_bancaria_estban/municipio/"
 ESTBAN_CACHE   <- "data/interim/estban_agregado.parquet"
@@ -27,6 +28,9 @@ ESTBAN_SAIDA   <- "data/estban.parquet"
 ESTBAN_BRUTO   <- "data-raw/estban"
 ESTBAN_FONTE   <- "BCB - ESTBAN (estatistica bancaria por municipio)"
 ESTBAN_INICIO  <- "200201"   # o BCB tem arquivos desde 1988; usamos 2002 como no briefing
+
+# Variáveis monetárias (as demais, como agências, não são deflacionadas)
+ESTBAN_MONETARIAS <- c("estban_credito", "estban_dep_vista", "estban_dep_poupanca", "estban_dep_prazo", "estban_depositos_total")
 
 # Verbetes usados (o código é estável desde 2003; só o NOME da coluna muda entre layouts).
 ESTBAN_VERBETES <- c(credito = "160", dep_vista = "401", dep_poupanca = "420",
@@ -208,7 +212,9 @@ montar_serie_estban <- function(cache = estban_ler_cache(), data_coleta = Sys.Da
     dplyr::transmute(cod_ibge = unname(cods_ent[entidade]), municipio = unname(nomes_ent[entidade]),
                      data = ref, frequencia = "mensal", variavel = variavel, valor = valor,
                      unidade = unidade, fonte = ESTBAN_FONTE, data_coleta = data_coleta)
-  formato_longo(out)
+  out <- formato_longo(out)
+  # Versão deflacionada (R$ de dez/2025, IPCA) das variáveis monetárias: sufixo `_real`.
+  deflacionar_longo(out, ESTBAN_MONETARIAS) |> arrange(cod_ibge, variavel, data)
 }
 
 #' Função principal: coleta (incremental) e grava data/estban.parquet.

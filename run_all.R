@@ -23,6 +23,8 @@ sem_legado  <- "--sem-legado" %in% args
 source("R/utils.R")
 source("R/coleta_caged.R")
 source("checks/checks_caged.R")
+source("R/coleta_ipca.R")
+source("checks/checks_ipca.R")
 source("R/coleta_estban.R")
 source("checks/checks_estban.R")
 # Próximas fontes entram aqui: source("R/coleta_comex.R"); source("checks/checks_comex.R"); ...
@@ -32,6 +34,11 @@ fontes <- list(
   caged = list(
     coletar = function() coletar_caged(legado = legado),
     checar  = function() checar_caged(exigir_legado = !sem_legado)
+  ),
+  # O IPCA vem antes do ESTBAN: a versão deflacionada do ESTBAN depende de data/ipca.parquet.
+  ipca = list(
+    coletar = function() coletar_ipca(),
+    checar  = function() checar_ipca()
   ),
   estban = list(
     coletar = function() coletar_estban_tudo(),
