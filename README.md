@@ -174,6 +174,33 @@ entidades ou variáveis faltando, séries que não fecham (ex.: ABC ≠ soma dos
 - **Se quebrar:** (1) o SGS às vezes devolve uma página HTML com status 200 — o coletor trata como falha e tenta 4 vezes; (2) se o BCB retirar a série 433,
   procurar o IPCA no SIDRA (tabela 1737, `sidrar`); (3) o IBGE não revisa o IPCA, então não é preciso recarregar meses antigos.
 
+### Comex Stat — exportações e importações por município (MDIC)
+
+- **Código:** `R/coleta_comex.R` · **Checagens:** `checks/checks_comex.R` · **Backfill:** `Rscript backfill_comex.R 1997 2008`
+- **Saída:** `data/comex.parquet` · **Cache:** `data/interim/comex/ano_AAAA.parquet` (um arquivo por ano)
+- **Onde baixa:** API pública `https://api-comexstat.mdic.gov.br` (`POST /cities`, `POST /general`), sem credencial.
+  Os arquivos em lote de `balanca.economia.gov.br` dão erro de SSL no Windows e não são usados.
+- **Variáveis** (1997-01 em diante): `comex_{exportacoes,importacoes}_{fob,kg}_total`, `comex_saldo_fob_total` e
+  `comex_{exportacoes,importacoes}_fob_secao_NN` (seção do Sistema Harmonizado, **01 a 22**; p.ex. 16 = máquinas e material
+  elétrico, 17 = material de transporte, 22 = transações especiais, que não aparece em anos recentes). Unidades: US$ FOB e kg.
+  **Não são deflacionadas pelo IPCA** (são em dólar). A seção do SH classifica o **produto**, não a atividade (não é a CNAE do Caged).
+- **Entidades:** 7 municípios, ABC (soma), SP e BR. O município é o do **domicílio fiscal da empresa exportadora/importadora**,
+  não necessariamente o local de produção (critério do MDIC). SP = "UF do município"; BR inclui não declarados, exterior etc.
+- **Duas armadilhas da API (importantes):**
+  1. **O intervalo de meses vale dentro de cada ano.** Pedir `1997-01` a `2026-11` devolve só jan–nov de *todos* os anos
+     (os dezembros somem, sem erro). Por isso consultamos **um ano por vez** e conferimos o nº de meses antes de gravar.
+  2. **Códigos próprios:** o id de município não é o do IBGE (Santo André = 3447809 na API, 3547809 no IBGE) e o de UF
+     também não (São Paulo = 41). São procurados **por nome** a cada rodada.
+- **Retomável:** um ano só é gravado depois de passar nas conferências (todos os meses; seções somam o total; total municipal
+  igual ao nacional). Anos completos são pulados; arquivo incompleto/corrompido é descartado. O **ano corrente e o anterior são
+  sempre refeitos** (o MDIC revisa). Se o MDIC anunciar revisão de anos antigos: `coletar_comex(refazer = TRUE)` (~8 min).
+- **Defasagem:** ~1 mês (em 7/dez/2026 o último era nov/2026).
+- **Validação:** o total municipal do Brasil coincide com o nacional (`/general`) em todos os meses (tolerância da checagem: 0,5%).
+  Zero em BR/SP/ABC é falha. Zeros em município pequeno são verdadeiros (Rio Grande da Serra tem 37 meses sem exportar).
+- **Se quebrar:** (1) erro 429/500: a API limita requisições — o coletor espera e tenta 5 vezes; repetir depois; (2) "município
+  não encontrado": conferir nomes em `/tables/cities`; (3) "seção não reconhecida" ou "coluna ausente": a resposta mudou de formato;
+  (4) para refazer um ano: apagar `data/interim/comex/ano_AAAA.parquet` e rodar o `run_all.R`.
+
 ### Ampliar o recorte para outros municípios (frente 3 — grupo de controle)
 
 Por padrão só os 7 municípios do ABC têm detalhe. Para incluir outros (ex.: municípios de
@@ -181,7 +208,7 @@ controle ou a RMSP sem a capital), acrescente os códigos de 6 dígitos em `muni
 (`R/utils.R`) e refaça a coleta. Cuidado com o tamanho: cada município a mais acrescenta ~22 seções
 × todos os meses ao parquet.
 
-### (próximas fontes: ESTBAN, Comex Stat, Siconfi, PIB dos Municípios, Senatran, ICMS)
+### (próximas fontes: Siconfi, PIB dos Municípios, Senatran, ICMS)
 
 ---
 

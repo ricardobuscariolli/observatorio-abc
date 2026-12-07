@@ -27,7 +27,9 @@ source("R/coleta_ipca.R")
 source("checks/checks_ipca.R")
 source("R/coleta_estban.R")
 source("checks/checks_estban.R")
-# Próximas fontes entram aqui: source("R/coleta_comex.R"); source("checks/checks_comex.R"); ...
+source("R/coleta_comex.R")
+source("checks/checks_comex.R")
+# Próximas fontes entram aqui: source("R/coleta_siconfi.R"); source("checks/checks_siconfi.R"); ...
 
 # Cada fonte = nome + função de coleta + função de checagem.
 fontes <- list(
@@ -43,6 +45,10 @@ fontes <- list(
   estban = list(
     coletar = function() coletar_estban_tudo(),
     checar  = function() checar_estban()
+  ),
+  comex = list(
+    coletar = function() coletar_comex(),
+    checar  = function() checar_comex()
   )
 )
 
