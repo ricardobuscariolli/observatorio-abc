@@ -31,7 +31,9 @@ source("R/coleta_comex.R")
 source("checks/checks_comex.R")
 source("R/coleta_siconfi.R")
 source("checks/checks_siconfi.R")
-# Próximas fontes entram aqui: source("R/coleta_pib.R"); source("checks/checks_pib.R"); ...
+source("R/coleta_pib.R")
+source("checks/checks_pib.R")
+# Próximas fontes entram aqui: source("R/coleta_iegm.R"); source("checks/checks_iegm.R"); ...
 
 # Cada fonte = nome + função de coleta + função de checagem.
 fontes <- list(
@@ -52,10 +54,14 @@ fontes <- list(
     coletar = function() coletar_comex(),
     checar  = function() checar_comex()
   ),
-  # Siconfi usa o IPCA (deflação), então fica depois dele.
+  # Siconfi e PIB usam o IPCA (deflação), então ficam depois dele.
   siconfi = list(
     coletar = function() coletar_siconfi(),
     checar  = function() checar_siconfi()
+  ),
+  pib = list(
+    coletar = function() coletar_pib(),
+    checar  = function() checar_pib()
   )
 )
 

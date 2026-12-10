@@ -245,6 +245,46 @@ entidades ou variáveis faltando, séries que não fecham (ex.: ABC ≠ soma dos
   ano novo: o Tesouro provavelmente mudou um código de conta — comparar `cod_conta` no cache e acrescentar ao mapa;
   (3) para refazer um município-ano: apagar o arquivo dele em `data/interim/siconfi/` e rodar o `run_all.R`.
 
+### PIB dos Municípios e população (IBGE)
+
+- **Código:** `R/coleta_pib.R` · **Checagens:** `checks/checks_pib.R`
+- **Saída:** `data/pib.parquet` (anual) · **Cache:** `data/interim/pib_base_<edição>.parquet` (resumo da base do IBGE) e
+  `data/interim/pib_vintages.parquet` (histórico de revisões) · **Download bruto:** `data-raw/pib/` (fora do git)
+- **Onde baixa:**
+  - SIDRA, via `sidrar`: tabela 5938 (PIB, valor adicionado, impostos), 6579 (população estimada), 202 e 4709 (Censos 2010 e 2022).
+  - Base TXT do PIB dos Municípios em `ftp.ibge.gov.br/Pib_Municipios/<edição>/base/`. É a única fonte do **PIB per capita
+    oficial** (o SIDRA não o publica). A edição mais recente é descoberta sozinha (pasta de maior ano final).
+- **Entidades:** 7 municípios, ABC, Estado de SP e Brasil. ABC, SP e Brasil per capita = soma do PIB / soma da população usada pelo IBGE.
+- **Variáveis** (R$ correntes; cada uma tem a versão `_real`, em R$ de dez/2025 pelo IPCA médio do ano):
+
+| Variável | Anos | Observação |
+|---|---|---|
+| `pib_total`, `pib_per_capita`, `pib_populacao_implicita` | 2002–2023 | per capita oficial; a população implícita é PIB / per capita |
+| `pib_va_total`, `pib_va_agropecuaria`, `pib_va_industria`, `pib_va_servicos`, `pib_va_admpublica`, `pib_impostos` | **2002–2021** | `servicos` exclui administração pública, defesa, educação e saúde públicas |
+| `pop_estimada` | 2001–2026, **sem 2007, 2010, 2022, 2023** | estimativa do IBGE (anos de censo/contagem não têm) |
+| `pop_censo` | 2010 e 2022 | Censo Demográfico |
+
+- **Atenção — lacuna setorial (decisão do IBGE):** o PIB de **2022 e 2023 saiu só com o total e o per capita**, sem valor adicionado
+  por setor nem impostos, por causa da reformulação do Sistema de Contas Nacionais. A Nota técnica 01/2026 (3/6/2026) adia o PIB
+  municipal de **2024 para 2027**, junto com 2025 e a série desde 2002 — e **também sem a abertura setorial**, que só volta com a
+  nova série (ano-base 2021). Na série, esses anos simplesmente não têm linha (não é zero nem NA).
+- **Como ler:** valores nominais (IBGE publica a preços correntes). O `_real` usa IPCA, **não** o deflator implícito do PIB, então
+  não é crescimento em volume. O PIB do município inclui impostos líquidos de subsídios; o VA, não. O PIB per capita de São Caetano do
+  Sul é muito alto por causa do peso da indústria e dos serviços numa população pequena, e o município é domicílio de empresas de
+  fora (o PIB é alocado pelo local da produção, não pela residência dos donos).
+- **Revisões (vintages):** o IBGE **revisa a série inteira** a cada divulgação (a próxima, em 2027, será "definitiva"). Toda vez que
+  um valor novo ou revisado aparece, o coletor acrescenta uma linha em `pib_vintages.parquet` (`cod_ibge, ano, variavel, valor,
+  coletado_em`). Use esse arquivo para o nowcast e para avaliar o tamanho das revisões.
+- **Retomável:** o resumo da base só é refeito se o cache sumir/corromper ou se aparecer pasta de edição nova (~2 min); a rodada
+  normal leva segundos. Não há backfill por ano: o SIDRA devolve a série toda numa consulta.
+- **Defasagem:** ~2 anos e 11 meses (PIB de 2023 saiu em dez/2025). A checagem aceita até 4 anos de atraso por causa do adiamento de
+  2024; depois da divulgação de 2027, reduza `max_atraso` para 3 em `checar_pib()`.
+- **Validação:** PIB do SIDRA = PIB da base TXT (origens independentes; inclui SP e Brasil = soma dos municípios); setores somam o VA;
+  VA + impostos = PIB; ABC = soma dos 7; população implícita coerente com a estimada.
+- **Se quebrar:** (1) "linhas fora do layout" na base TXT: o IBGE mudou o formato — conferir o PDF de layout dentro do zip e ajustar
+  `pib_ler_txt()`; (2) pasta nova sem `*_txt.zip`: ver `https://ftp.ibge.gov.br/Pib_Municipios/`; (3) o `sidrar` falhar: o SIDRA fica
+  fora do ar de vez em quando — repetir depois; (4) refazer o resumo da base: apagar `data/interim/pib_base_*.parquet`.
+
 ### Ampliar o recorte para outros municípios (frente 3 — grupo de controle)
 
 Por padrão só os 7 municípios do ABC têm detalhe. Para incluir outros (ex.: municípios de
@@ -252,7 +292,7 @@ controle ou a RMSP sem a capital), acrescente os códigos de 6 dígitos em `muni
 (`R/utils.R`) e refaça a coleta. Cuidado com o tamanho: cada município a mais acrescenta ~22 seções
 × todos os meses ao parquet.
 
-### (próximas fontes: PIB dos Municípios, Senatran, ICMS)
+### (próximas fontes: IEG-M, saneamento, IDHM, malha municipal, Senatran, ICMS)
 
 ---
 
