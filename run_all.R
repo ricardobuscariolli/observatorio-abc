@@ -37,6 +37,7 @@ source("R/coleta_iegm.R")
 source("checks/checks_iegm.R")
 source("R/coleta_idhm.R")
 source("checks/checks_idhm.R")
+source("checks/checks_malha.R")   # a malha é carga única manual (R/malha_municipal.R); aqui só se confere o arquivo
 # Próximas fontes entram aqui: source("R/coleta_senatran.R"); source("checks/checks_senatran.R"); ...
 
 # Cada fonte = nome + função de coleta + função de checagem.
@@ -74,6 +75,11 @@ fontes <- list(
   idhm = list(
     coletar = function() coletar_idhm(),
     checar  = function() checar_idhm()
+  ),
+  # Malha: carga única manual. Aqui não coleta nada, só confere que o arquivo versionado está íntegro.
+  malha = list(
+    coletar = function() cli::cli_alert_info("Malha municipal: carga única manual (R/malha_municipal.R); nada a coletar."),
+    checar  = function() checar_malha()
   )
 )
 

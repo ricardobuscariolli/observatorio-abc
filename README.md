@@ -344,6 +344,23 @@ controle ou a RMSP sem a capital), acrescente os códigos de 6 dígitos em `muni
 - **Se quebrar:** (1) "o Ipeadata não respondeu": repetir depois; (2) "colunas inesperadas": o Ipea mudou o formato — ver
   `https://www.ipeadata.gov.br/api/odata4/Metadados('ADH_IDHM')`; (3) refazer: apagar `data/interim/idhm_ipeadata.parquet`.
 
+### Malha municipal oficial do IBGE (geobr)
+
+- **Código:** `R/malha_municipal.R` (carga única, **manual**) · **Checagem:** `checks/checks_malha.R` · **Saída:** `data/malha_abc.geojson`
+- **O que é:** os 7 municípios + uma feição `ABC` (união dos 7), em **WGS84** (padrão GeoJSON, RFC 7946), versão simplificada
+  (~35 KB). Propriedades: `cod_ibge`, `municipio`, `area_km2` (calculada em SIRGAS 2000 / UTM 23S) e `ano_malha`.
+- **Como gerar:** `Rscript R/malha_municipal.R` (ano de malha padrão 2024) ou `Rscript R/malha_municipal.R 2022`. Os dados vêm do
+  pacote `geobr` (Ipea), que redistribui as malhas do IBGE. Só precisa refazer quando o IBGE publicar malha nova.
+- **Por que fora do `run_all.R` e do `renv.lock`:** o `geobr` depende do `sf`, que precisa de bibliotecas de sistema (GDAL) que o
+  runner do GitHub Actions não tem; incluí-los no `renv.lock` poderia quebrar a coleta mensal. Eles estão em
+  `renv::settings$ignored.packages` (`renv/settings.json`). Para gerar de novo: `renv::install(c("sf", "geobr"))`.
+  O `run_all.R` só confere que o arquivo versionado está íntegro (8 feições, coordenadas dentro do ABC, áreas coerentes) — usando
+  apenas `jsonlite`.
+- **Observações:** (1) o `geobr` 2.x usa o DuckDB e grava extensões em `~/.duckdb` (fora do projeto); (2) a simplificação do
+  `geobr` pode deixar pequenas frestas entre municípios vizinhos — serve para mapas, **não para medir áreas** (por isso o
+  `area_km2` vem da malha, com a ressalva de que difere em décimos de km² dos valores oficiais publicados pelo IBGE);
+  (3) a área do ABC é de ~829 km².
+
 ### Fontes avaliadas e NÃO incorporadas (por enquanto)
 
 **Saneamento (SNIS / SINISA)** — avaliado em 9/dez/2026; não há acesso automatizável confiável:
@@ -361,7 +378,7 @@ controle ou a RMSP sem a capital), acrescente os códigos de 6 dígitos em `muni
   IN056 (atendimento com coleta de esgoto), IN046/IN049 (tratamento de esgoto e perdas na distribuição — **confirmar os códigos
   no glossário oficial**: as fontes divergem sobre qual é qual).
 
-### (próximas fontes: malha municipal, Senatran, ICMS)
+### (próximas fontes: Senatran, ICMS)
 
 ---
 
