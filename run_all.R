@@ -33,7 +33,9 @@ source("R/coleta_siconfi.R")
 source("checks/checks_siconfi.R")
 source("R/coleta_pib.R")
 source("checks/checks_pib.R")
-# Próximas fontes entram aqui: source("R/coleta_iegm.R"); source("checks/checks_iegm.R"); ...
+source("R/coleta_iegm.R")
+source("checks/checks_iegm.R")
+# Próximas fontes entram aqui: source("R/coleta_saneamento.R"); source("checks/checks_saneamento.R"); ...
 
 # Cada fonte = nome + função de coleta + função de checagem.
 fontes <- list(
@@ -62,6 +64,10 @@ fontes <- list(
   pib = list(
     coletar = function() coletar_pib(),
     checar  = function() checar_pib()
+  ),
+  iegm = list(
+    coletar = function() coletar_iegm(),
+    checar  = function() checar_iegm()
   )
 )
 

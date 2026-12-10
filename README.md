@@ -285,6 +285,36 @@ entidades ou variáveis faltando, séries que não fecham (ex.: ABC ≠ soma dos
   `pib_ler_txt()`; (2) pasta nova sem `*_txt.zip`: ver `https://ftp.ibge.gov.br/Pib_Municipios/`; (3) o `sidrar` falhar: o SIDRA fica
   fora do ar de vez em quando — repetir depois; (4) refazer o resumo da base: apagar `data/interim/pib_base_*.parquet`.
 
+### IEG-M — Índice de Efetividade da Gestão Municipal (TCE-SP)
+
+- **Código:** `R/coleta_iegm.R` · **Checagens:** `checks/checks_iegm.R`
+- **Saída:** `data/iegm.parquet` (anual) · **Cache:** `data/interim/iegm_bruto.parquet` (todos os 644 municípios, letras originais)
+- **Onde baixa:** o painel público `https://www.tce.sp.gov.br/iegm` é um painel Pentaho que busca os dados em
+  `painel.tce.sp.gov.br/pentaho/plugin/cda/api/doQuery` (consultas `exercicioDS` e `faixaTodosMunicipiosPeriodo`), com o acesso
+  anônimo que o próprio site do TCE-SP divulga nos links. **Não é uma API documentada**: se o TCE reformular o painel (já o
+  reformulou antes), o coletor para com a mensagem "colunas da consulta mudaram".
+- **O que é:** o TCE publica **faixas**, não notas: A, B+, B, C+ e C. Convertemos para uma **escala ordinal** (C = 1, C+ = 2,
+  B = 3, B+ = 4, A = 5). Não é uma medida linear: a distância entre faixas não é igual, e **não se tira média de verdade de
+  letras**. Para SP, a série é a média dessa escala entre os municípios, só como referência de nível.
+- **Variáveis:** `iegm_geral` e as 7 dimensões `iegm_planejamento`, `iegm_fiscal`, `iegm_educacao`, `iegm_saude`, `iegm_ambiente`,
+  `iegm_cidades`, `iegm_governanca_ti`. Entidades: 7 municípios e SP (**sem a capital**, que é fiscalizada pelo TCM-SP; o painel
+  traz 644 municípios). **Não há ABC agregado** (não faz sentido somar faixas).
+- **Datas:** `data` = 1º de janeiro do **ano-base** (exercício). O "IEG-M 2025" do TCE corresponde ao ano-base 2024.
+  Cobertura: ano-base 2014 a 2024 (11 edições).
+- **Cuidado — a régua muda:** a distribuição das faixas muda muito de uma edição para outra (ex.: 198 municípios em B+ com ano-base
+  2014; nenhum em 2021, 2022 e 2023). Isso reflete mudanças de questionário e de critérios do TCE, não só desempenho. **Comparações
+  entre anos distantes são frágeis**; prefira posição relativa (ABC × SP no mesmo ano) a variação ao longo do tempo.
+  A checagem avisa quando some o topo da escala.
+- **Retomável:** cada exercício é gravado no cache assim que baixado. A cada rodada baixa o que falta e refaz os **2 mais
+  recentes** (o TCE pode revisar). Uma coleta completa leva ~20 s.
+- **Defasagem:** ~2 anos (em dez/2026 o último é o ano-base 2024; o ano-base 2025 teve prazo de preenchimento em 31/03/2026 e
+  ainda não foi divulgado). A checagem aceita até 3 anos.
+- **Validação:** 7 municípios + SP × 8 variáveis × todos os anos; escala só 1–5; ≥ 640 municípios por exercício; saltos de 3+ degraus
+  viram aviso.
+- **Se quebrar:** (1) "colunas da consulta mudaram" ou "não respondeu": abrir o painel e ver se o endereço/consultas mudaram, e ajustar
+  `IEGM_BASE`/`COLUNAS_FAIXA`; (2) "faixa desconhecida": o TCE criou uma faixa nova — acrescentar em `IEGM_FAIXAS`;
+  (3) refazer tudo: apagar `data/interim/iegm_bruto.parquet`.
+
 ### Ampliar o recorte para outros municípios (frente 3 — grupo de controle)
 
 Por padrão só os 7 municípios do ABC têm detalhe. Para incluir outros (ex.: municípios de
@@ -292,7 +322,7 @@ controle ou a RMSP sem a capital), acrescente os códigos de 6 dígitos em `muni
 (`R/utils.R`) e refaça a coleta. Cuidado com o tamanho: cada município a mais acrescenta ~22 seções
 × todos os meses ao parquet.
 
-### (próximas fontes: IEG-M, saneamento, IDHM, malha municipal, Senatran, ICMS)
+### (próximas fontes: saneamento, IDHM, malha municipal, Senatran, ICMS)
 
 ---
 
