@@ -322,7 +322,24 @@ controle ou a RMSP sem a capital), acrescente os códigos de 6 dígitos em `muni
 (`R/utils.R`) e refaça a coleta. Cuidado com o tamanho: cada município a mais acrescenta ~22 seções
 × todos os meses ao parquet.
 
-### (próximas fontes: saneamento, IDHM, malha municipal, Senatran, ICMS)
+### Fontes avaliadas e NÃO incorporadas (por enquanto)
+
+**Saneamento (SNIS / SINISA)** — avaliado em 9/dez/2026; não há acesso automatizável confiável:
+
+- **SNIS (1995–2022):** os dados antigos só saem pelo aplicativo "Série Histórica" (`app4.cidades.gov.br/serieHistorica`), uma
+  interface web em várias etapas, com sessão e limite de exportação de ~1 milhão de células. Não há arquivo nem API estável.
+- **SINISA (sucessor do SNIS):** só existe **uma edição**, a primeira coleta ("SINISA 2024", **ano de referência 2023**), em
+  planilhas XLSX no portal do Ministério das Cidades. O download funciona (por `GET`), mas os nomes dos arquivos mudam a cada
+  retificação (ex.: `..._Retificacao3.xlsx`, `..._RetificacaoV2_Joinville.xlsx`, `SINISA_ESGOTO_Planilhas_2023_v2.zip`), então
+  uma rotina mensal quebraria sem aviso. Além disso, o Ministério alerta que SINISA e SNIS **não são totalmente comparáveis**
+  (mudou a metodologia de coleta).
+- **Alternativas:** (a) baixar à mão as planilhas do SINISA 2023 (Água e Esgoto, "Base Municipal") e carregar como carga única,
+  documentando a edição; (b) Base dos Dados (`br_mdr_snis`), que exige conta Google/BigQuery (não é "sem credencial"); (c) esperar
+  o SINISA publicar uma segunda edição com endereço estável. Indicadores de interesse: IN055 (atendimento total de água),
+  IN056 (atendimento com coleta de esgoto), IN046/IN049 (tratamento de esgoto e perdas na distribuição — **confirmar os códigos
+  no glossário oficial**: as fontes divergem sobre qual é qual).
+
+### (próximas fontes: IDHM, malha municipal, Senatran, ICMS)
 
 ---
 
