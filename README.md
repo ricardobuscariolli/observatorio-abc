@@ -45,7 +45,7 @@ run_all.R         roda toda a coleta + checagens, em ordem
 
 ## Formato padrão dos dados (formato longo)
 
-`cod_ibge` · `municipio` · `data` (1º dia do período) · `frequencia` (mensal/bimestral/trimestral/quadrimestral/semestral/anual) ·
+`cod_ibge` · `municipio` · `data` (1º dia do período) · `frequencia` (mensal/bimestral/trimestral/quadrimestral/semestral/anual/decenal) ·
 `variavel` · `valor` · `unidade` · `fonte` · `data_coleta`
 
 Entidades em `cod_ibge`: os 7 códigos IBGE de 7 dígitos, `"ABC"` (soma dos 7), `"SP"` (Estado de
@@ -322,6 +322,28 @@ controle ou a RMSP sem a capital), acrescente os códigos de 6 dígitos em `muni
 (`R/utils.R`) e refaça a coleta. Cuidado com o tamanho: cada município a mais acrescenta ~22 seções
 × todos os meses ao parquet.
 
+### IDHM — Índice de Desenvolvimento Humano Municipal (Atlas do Desenvolvimento Humano)
+
+- **Código:** `R/coleta_idhm.R` · **Checagens:** `checks/checks_idhm.R`
+- **Saída:** `data/idhm.parquet` (frequência `decenal`) · **Cache:** `data/interim/idhm_ipeadata.parquet`
+- **Onde baixa:** API OData pública do **Ipeadata** (`ipeadata.gov.br/api/odata4`, séries `ADH_IDHM`, `ADH_IDHM_E`, `ADH_IDHM_L`,
+  `ADH_IDHM_R`), sem credencial. É a redistribuição, pelo Ipea, do Atlas do Desenvolvimento Humano (PNUD, Ipea e Fundação João
+  Pinheiro). **Não usamos o site do Atlas** (`atlasbrasil.org.br`) porque o certificado SSL dele está vencido (dez/2026) e não
+  desligamos a verificação de certificado num pipeline automático.
+- **Variáveis:** `idhm_geral`, `idhm_educacao`, `idhm_longevidade`, `idhm_renda` (índice de 0 a 1) para os 7 municípios, SP e Brasil.
+  **Anos: 1991, 2000 e 2010** (Censos; 1991 veio junto na fonte). Sem agregado ABC (o IDHM não é aditivo).
+- **Ler com cuidado:** o IDHM geral é a **média geométrica** das 3 dimensões (a checagem confere isso). Os valores dependem da
+  metodologia do Atlas 2013 (limites fixos e base Censo): são comparáveis entre 1991, 2000 e 2010, mas não são "fotografia atual".
+- **É o dado mais recente?** **Em 2010 (Censo) é o último IDHM municipal que a fonte disponibiliza** (atualização do Ipeadata em
+  8/mar/2023). **Não consegui confirmar** se há algo mais novo: o site do PNUD recusou o acesso automatizado (HTTP 403) e o do
+  Atlas está com certificado vencido. Uma busca indicou que o PNUD divulga também um IDHM mais recente (2024, com a PNAD Contínua),
+  provavelmente só nacional/estadual, e eu não localizei IDHM municipal calculado com o Censo 2022. **Conferir no Atlas/PNUD antes
+  de afirmar numa publicação que o de 2010 é o oficial mais recente.**
+- **Atualização:** a coleta consulta a data de atualização de cada série e só baixa de novo se ela mudar (os ~2,4 MB de cada série
+  só vêm quando há novidade). Se a fonte ganhar um ano novo, a checagem avisa que ela só conhece 1991, 2000 e 2010.
+- **Se quebrar:** (1) "o Ipeadata não respondeu": repetir depois; (2) "colunas inesperadas": o Ipea mudou o formato — ver
+  `https://www.ipeadata.gov.br/api/odata4/Metadados('ADH_IDHM')`; (3) refazer: apagar `data/interim/idhm_ipeadata.parquet`.
+
 ### Fontes avaliadas e NÃO incorporadas (por enquanto)
 
 **Saneamento (SNIS / SINISA)** — avaliado em 9/dez/2026; não há acesso automatizável confiável:
@@ -339,7 +361,7 @@ controle ou a RMSP sem a capital), acrescente os códigos de 6 dígitos em `muni
   IN056 (atendimento com coleta de esgoto), IN046/IN049 (tratamento de esgoto e perdas na distribuição — **confirmar os códigos
   no glossário oficial**: as fontes divergem sobre qual é qual).
 
-### (próximas fontes: IDHM, malha municipal, Senatran, ICMS)
+### (próximas fontes: malha municipal, Senatran, ICMS)
 
 ---
 

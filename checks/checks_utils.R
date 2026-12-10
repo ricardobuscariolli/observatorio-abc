@@ -34,7 +34,7 @@ checar_formato_longo <- function(x, datas_na_permitidas = as.Date(character())) 
   n_dup <- sum(duplicated(x[c("cod_ibge", "data", "variavel")]))
   if (n_dup > 0) falhas <- c(falhas, sprintf("%d linhas duplicadas em (cod_ibge, data, variavel).", n_dup))
 
-  freq_ok <- c("mensal", "bimestral", "trimestral", "quadrimestral", "semestral", "anual")
+  freq_ok <- c("mensal", "bimestral", "trimestral", "quadrimestral", "semestral", "anual", "decenal")
   if (!all(x$frequencia %in% freq_ok)) {
     falhas <- c(falhas, paste0("`frequencia` fora de {", paste(freq_ok, collapse = ", "), "}."))
   }
